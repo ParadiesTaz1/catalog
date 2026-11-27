@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Каталог</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #000;
+    --fg: #fff;
+    --muted: #8a8a8a;
+    --line: #2a2a2a;
+    --card: #0d0d0d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--bg); color: var(--fg); }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    min-height: 100vh;
+    padding-bottom: 40px;
+  }
+  button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+
+  /* ---------- Шапка ---------- */
+  header {
+    position: sticky; top: 0; z-index: 5;
+    background: var(--bg);
+    padding: 18px 16px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .brand h1 {
+    font-size: 22px; font-weight: 900; letter-spacing: 0.18em;
+  }
+  .brand span {
+    font-size: 11px; letter-spacing: 0.15em; color: var(--muted);
+    border: 1px solid var(--muted); padding: 2px 6px;
+  }
+  .search {
+    width: 100%; padding: 11px 14px;
+    background: var(--card); color: var(--fg);
+    border: 1px solid var(--line); border-radius: 0;
+    font-size: 15px; outline: none;
+  }
+  .search:focus { border-color: var(--fg); }
+  .search::placeholder { color: var(--muted); }
+
+  .chips {
+    display: flex; gap: 8px; overflow-x: auto;
+    margin-top: 12px; padding-bottom: 2px; scrollbar-width: none;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto;
+    padding: 7px 14px; font-size: 13px; letter-spacing: 0.04em;
+    border: 1px solid var(--line); color: var(--muted);
+    transition: all .15s;
+  }
+  .chip.active { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+  /* ---------- Сетка товаров ---------- */
+  .grid {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: 1px; background: var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .card {
+    background: var(--bg); padding: 14px 12px 16px;
+    display: flex; flex-direction: column; text-align: left;
+    transition: background .15s;
+  }
+  .card:active { background: var(--card); }
+  .thumb {
+    aspect-ratio: 1 / 1; width: 100%;
+    background: var(--card); border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 12px; position: relative;
+  }
+  .thumb svg { width: 46%; height: 46%; }
+  .tag {
+    position: absolute; top: 8px; left: 8px;
+    font-size: 10px; letter-spacing: 0.12em; font-weight: 700;
+    background: var(--fg); color: var(--bg); padding: 2px 6px;
+  }
+  .card .cat { font-size: 10px; letter-spacing: 0.14em; color: var(--muted); text-transform: uppercase; }
+  .card .name { font-size: 14px; font-weight: 600; margin: 4px 0 8px; line-height: 1.25; }
+  .card .price { margin-top: auto; font-size: 15px; font-weight: 800; letter-spacing: 0.02em; }
+
+  .empty { padding: 60px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+
+  footer {
+    padding: 22px 16px 0; color: var(--muted);
+    font-size: 11px; line-height: 1.5; text-align: center; letter-spacing: 0.02em;
+  }
+
+  /* ---------- Карточка товара (всплывающая) ---------- */
+  .sheet-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,.75);
+    opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20;
+  }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
+    background: var(--bg); border-top: 1px solid var(--fg);
+    padding: 20px 16px 28px;
+    transform: translateY(100%); transition: transform .25s ease;
+    max-height: 85vh; overflow-y: auto;
+  }
+  .open .sheet-bg { opacity: 1; pointer-events: auto; }
+  .open .sheet { transform: translateY(0); }
+  .sheet .thumb { aspect-ratio: 16 / 9; }
+  .sheet .thumb svg { width: 26%; height: 50%; }
+  .sheet h2 { font-size: 20px; font-weight: 800; margin: 4px 0 10px; }
+  .sheet p { color: #cfcfcf; font-size: 14px; line-height: 1.5; }
+  .specs { margin: 14px 0; border-top: 1px solid var(--line); }
+  .specs div {
+    display: flex; justify-content: space-between;
+    padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px;
+  }
+  .specs div span:first-child { color: var(--muted); }
+  .sheet .price { font-size: 22px; font-weight: 900; margin: 6px 0 16px; }
+  .btn {
+    width: 100%; padding: 14px; font-size: 14px; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    background: var(--fg); color: var(--bg);
+  }
+  .btn.ghost { background: none; color: var(--fg); border: 1px solid var(--fg); margin-top: 8px; }
+
+  /* ---------- Проверка возраста ---------- */
+  .age {
+    position: fixed; inset: 0; z-index: 50; background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 32px; text-align: center;
+  }
+  .age .big {
+    font-size: 64px; font-weight: 900; letter-spacing: 0.04em;
+    border: 3px solid var(--fg); padding: 10px 22px; margin-bottom: 24px;
+  }
+  .age h2 { font-size: 18px; margin-bottom: 8px; letter-spacing: 0.06em; }
+  .age p { color: var(--muted); font-size: 14px; margin-bottom: 28px; line-height: 1.5; }
+  .age .btn { max-width: 320px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- Экран проверки возраста -->
+<div class="age" id="age">
+  <div class="big">18+</div>
+  <h2>ВАМ ЕСТЬ 18 ЛЕТ?</h2>
+  <p>Каталог содержит никотинсодержащую продукцию<br>и предназначен только для совершеннолетних.</p>
+  <button class="btn" id="ageYes">Да, мне есть 18</button>
+  <button class="btn ghost" id="ageNo">Нет</button>
+</div>
+
+<header>
+  <div class="brand">
+    <h1 id="shopName">SMOKE SHOP</h1>
+    <span>КАТАЛОГ</span>
+  </div>
+  <input class="search" id="search" type="search" placeholder="Поиск по каталогу">
+  <div class="chips" id="chips"></div>
+</header>
+
+<main>
+  <div class="grid" id="grid"></div>
+  <div class="empty hidden" id="empty">Ничего не найдено</div>
+</main>
+
+<footer>
+  Курение вредит вашему здоровью.<br>
+  Каталог носит информационный характер. Наличие и покупка — в магазине.
+</footer>
+
+<!-- Всплывающая карточка товара -->
+<div id="sheetWrap">
+  <div class="sheet-bg" id="sheetBg"></div>
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script>
+  // ===== ТОВАРЫ =====
+  // Чтобы добавить товар — скопируй одну строку { ... }, поменяй данные.
+  // icon: "pod" | "disposable" | "liquid" | "parts"
+  // tag: "NEW", "HIT" или "" (пусто — без значка)
+  const PRODUCTS = [
+    { id: 1, name: "Pod-система Mono One",   category: "Pod-системы", icon: "pod",        price: 2490, tag: "HIT",
+      desc: "Компактная pod-система для повседневного использования. Простое управление, корпус из алюминия.",
+      specs: { "Аккумулятор": "1000 мАч", "Картридж": "2 мл", "Зарядка": "Type-C" } },
+    { id: 2, name: "Pod-система Mono Pro",   category: "Pod-системы", icon: "pod",        price: 3990, tag: "NEW",
+      desc: "Расширенная версия с регулировкой мощности и экраном.",
+      specs: { "Аккумулятор": "1500 мАч", "Картридж": "3 мл", "Мощность": "5–30 Вт" } },
+    { id: 3, name: "Одноразовое устр. Black", category: "Одноразовые", icon: "disposable", price: 990,  tag: "",
+      desc: "Одноразовое устройство, готово к использованию из коробки.",
+      specs: { "Затяжки": "до 3000", "Аккумулятор": "650 мАч" } },
+    { id: 4, name: "Одноразовое устр. White", category: "Одноразовые", icon: "disposable", price: 990,  tag: "NEW",
+      desc: "Одноразовое устройство в белом корпусе.",
+      specs: { "Затяжки": "до 3000", "Аккумулятор": "650 мАч" } },
+    { id: 5, name: "Жидкость Graphite 30 мл", category: "Жидкости",    icon: "liquid",     price: 450,  tag: "HIT",
+      desc: "Жидкость для pod-систем. Уточняйте вкусы в магазине.",
+      specs: { "Объём": "30 мл", "Крепость": "20 мг" } },
+    { id: 6, name: "Жидкость Chalk 30 мл",    category: "Жидкости",    icon: "liquid",     price: 450,  tag: "",
+      desc: "Жидкость для pod-систем. Уточняйте вкусы в магазине.",
+      specs: { "Объём": "30 мл", "Крепость": "20 мг" } },
+    { id: 7, name: "Картридж Mono (2 шт)",    category: "Расходники",  icon: "parts",      price: 390,  tag: "",
+      desc: "Сменные картриджи для pod-систем Mono One.",
+      specs: { "В упаковке": "2 шт", "Сопротивление": "0.8 Ом" } },
+    { id: 8, name: "Испаритель 0.6 Ом (5 шт)", category: "Расходники", icon: "parts",      price: 590,  tag: "",
+      desc: "Сменные испарители для Mono Pro.",
+      specs: { "В упаковке": "5 шт", "Сопротивление": "0.6 Ом" } },
+  ];
+
+  // ===== ИКОНКИ (простые чёрно-белые рисунки) =====
+  const ICONS = {
+    pod: '<svg viewBox="0 0 40 80" fill="none" stroke="#fff" stroke-width="2.5"><rect x="8" y="16" width="24" height="60" rx="5"/><rect x="13" y="3" width="14" height="14" rx="3"/><circle cx="20" cy="56" r="3" fill="#fff"/></svg>',
+    disposable: '<svg viewBox="0 0 40 80" fill="none" stroke="#fff" stroke-width="2.5"><rect x="10" y="12" width="20" height="64" rx="10"/><path d="M15 12 V4 H25 V12"/><line x1="10" y1="30" x2="30" y2="30"/></svg>',
+    liquid: '<svg viewBox="0 0 40 80" fill="none" stroke="#fff" stroke-width="2.5"><rect x="6" y="28" width="28" height="48" rx="3"/><path d="M14 28 V18 H26 V28"/><path d="M17 18 L19 4 H21 L23 18"/><line x1="6" y1="44" x2="34" y2="44"/><line x1="6" y1="60" x2="34" y2="60"/></svg>',
+    parts: '<svg viewBox="0 0 40 80" fill="none" stroke="#fff" stroke-width="2.5"><rect x="12" y="22" width="16" height="40" rx="2"/><path d="M16 22 V12 H24 V22"/><path d="M16 62 V72 H24 V62"/><path d="M12 34 H28 M12 42 H28 M12 50 H28"/></svg>',
+  };
+
+  // ===== Telegram =====
+  const tg = window.Telegram ? window.Telegram.WebApp : null;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    try { tg.setHeaderColor("#000000"); tg.setBackgroundColor("#000000"); } catch (e) {}
+  }
+
+  // ===== Проверка возраста =====
+  const ageEl = document.getElementById("age");
+  let ageOk = false;
+  try { ageOk = localStorage.getItem("age_ok") === "1"; } catch (e) {}
+  if (ageOk) ageEl.classList.add("hidden");
+
+  document.getElementById("ageYes").onclick = () => {
+    try { localStorage.setItem("age_ok", "1"); } catch (e) {}
+    ageEl.classList.add("hidden");
+  };
+  document.getElementById("ageNo").onclick = () => {
+    if (tg) tg.close();
+    else ageEl.querySelector("p").textContent = "Каталог доступен только совершеннолетним.";
+  };
+
+  // ===== Каталог =====
+  const categories = ["Все", ...new Set(PRODUCTS.map(p => p.category))];
+  let currentCat = "Все";
+  let query = "";
+
+  const chipsEl = document.getElementById("chips");
+  const gridEl = document.getElementById("grid");
+  const emptyEl = document.getElementById("empty");
+
+  const fmt = n => n.toLocaleString("ru-RU") + " ₽";
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function renderChips() {
+    chipsEl.innerHTML = categories.map(c =>
+      `<button class="chip ${c === currentCat ? "active" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`
+    ).join("");
+    chipsEl.querySelectorAll(".chip").forEach(b => b.onclick = () => {
+      currentCat = b.dataset.cat;
+      haptic();
+      renderChips();
+      renderGrid();
+    });
+  }
+
+  function renderGrid() {
+    const list = PRODUCTS.filter(p =>
+      (currentCat === "Все" || p.category === currentCat) &&
+      p.name.toLowerCase().includes(query)
+    );
+    emptyEl.classList.toggle("hidden", list.length > 0);
+    gridEl.innerHTML = list.map(p => `
+      <button class="card" data-id="${p.id}">
+        <div class="thumb">${p.tag ? `<span class="tag">${esc(p.tag)}</span>` : ""}${ICONS[p.icon] || ""}</div>
+        <div class="cat">${esc(p.category)}</div>
+        <div class="name">${esc(p.name)}</div>
+        <div class="price">${fmt(p.price)}</div>
+      </button>`).join("");
+    gridEl.querySelectorAll(".card").forEach(c => c.onclick = () => openProduct(+c.dataset.id));
+  }
+
+  document.getElementById("search").addEventListener("input", e => {
+    query = e.target.value.trim().toLowerCase();
+    renderGrid();
+  });
+
+  // ===== Карточка товара =====
+  const wrap = document.getElementById("sheetWrap");
+  const sheet = document.getElementById("sheet");
+
+  function openProduct(id) {
+    const p = PRODUCTS.find(x => x.id === id);
+    if (!p) return;
+    haptic();
+    const specs = Object.entries(p.specs || {}).map(([k, v]) =>
+      `<div><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join("");
+    sheet.innerHTML = `
+      <div class="thumb">${p.tag ? `<span class="tag">${esc(p.tag)}</span>` : ""}${ICONS[p.icon] || ""}</div>
+      <div class="cat" style="font-size:11px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase">${esc(p.category)}</div>
+      <h2>${esc(p.name)}</h2>
+      <p>${esc(p.desc)}</p>
+      <div class="specs">${specs}</div>
+      <div class="price">${fmt(p.price)}</div>
+      <button class="btn" id="closeSheet">Закрыть</button>`;
+    document.getElementById("closeSheet").onclick = closeProduct;
+    wrap.classList.add("open");
+    if (tg && tg.BackButton) { tg.BackButton.show(); tg.BackButton.onClick(closeProduct); }
+  }
+
+  function closeProduct() {
+    wrap.classList.remove("open");
+    if (tg && tg.BackButton) { tg.BackButton.hide(); tg.BackButton.offClick(closeProduct); }
+  }
+  document.getElementById("sheetBg").onclick = closeProduct;
+
+  function haptic() {
+    try { tg && tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); } catch (e) {}
+  }
+
+  renderChips();
+  renderGrid();
+</script>
+</body>
+</html>
